@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AnalisaCopa — Análise com IA</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#08081a;color:#fff;font-family:'Oswald',sans-serif;min-height:100vh}
+input,select,button{font-family:'Oswald',sans-serif}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#0d0d1a}::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const ALL_TEAMS = [
+  {name:"Brasil",flag:"🇧🇷",conf:"CONMEBOL"},
+  {name:"Argentina",flag:"🇦🇷",conf:"CONMEBOL"},
+  {name:"Colômbia",flag:"🇨🇴",conf:"CONMEBOL"},
+  {name:"Uruguai",flag:"🇺🇾",conf:"CONMEBOL"},
+  {name:"Equador",flag:"🇪🇨",conf:"CONMEBOL"},
+  {name:"Venezuela",flag:"🇻🇪",conf:"CONMEBOL"},
+  {name:"Espanha",flag:"🇪🇸",conf:"UEFA"},
+  {name:"França",flag:"🇫🇷",conf:"UEFA"},
+  {name:"Inglaterra",flag:"🏴󠁧󠁢󠁥󠁮󠁧󠁿",conf:"UEFA"},
+  {name:"Portugal",flag:"🇵🇹",conf:"UEFA"},
+  {name:"Bélgica",flag:"🇧🇪",conf:"UEFA"},
+  {name:"Holanda",flag:"🇳🇱",conf:"UEFA"},
+  {name:"Alemanha",flag:"🇩🇪",conf:"UEFA"},
+  {name:"Croácia",flag:"🇭🇷",conf:"UEFA"},
+  {name:"Itália",flag:"🇮🇹",conf:"UEFA"},
+  {name:"Suíça",flag:"🇨🇭",conf:"UEFA"},
+  {name:"Dinamarca",flag:"🇩🇰",conf:"UEFA"},
+  {name:"Áustria",flag:"🇦🇹",conf:"UEFA"},
+  {name:"Turquia",flag:"🇹🇷",conf:"UEFA"},
+  {name:"Hungria",flag:"🇭🇺",conf:"UEFA"},
+  {name:"Eslováquia",flag:"🇸🇰",conf:"UEFA"},
+  {name:"Sérvia",flag:"🇷🇸",conf:"UEFA"},
+  {name:"Escócia",flag:"🏴󠁧󠁢󠁳󠁣󠁴󠁿",conf:"UEFA"},
+  {name:"Ucrânia",flag:"🇺🇦",conf:"UEFA"},
+  {name:"México",flag:"🇲🇽",conf:"CONCACAF"},
+  {name:"EUA",flag:"🇺🇸",conf:"CONCACAF"},
+  {name:"Canadá",flag:"🇨🇦",conf:"CONCACAF"},
+  {name:"Jamaica",flag:"🇯🇲",conf:"CONCACAF"},
+  {name:"Honduras",flag:"🇭🇳",conf:"CONCACAF"},
+  {name:"Panamá",flag:"🇵🇦",conf:"CONCACAF"},
+  {name:"Marrocos",flag:"🇲🇦",conf:"CAF"},
+  {name:"Senegal",flag:"🇸🇳",conf:"CAF"},
+  {name:"Egito",flag:"🇪🇬",conf:"CAF"},
+  {name:"Nigéria",flag:"🇳🇬",conf:"CAF"},
+  {name:"Costa do Marfim",flag:"🇨🇮",conf:"CAF"},
+  {name:"Mali",flag:"🇲🇱",conf:"CAF"},
+  {name:"África do Sul",flag:"🇿🇦",conf:"CAF"},
+  {name:"Congo",flag:"🇨🇩",conf:"CAF"},
+  {name:"Gana",flag:"🇬🇭",conf:"CAF"},
+  {name:"Japão",flag:"🇯🇵",conf:"AFC"},
+  {name:"Irã",flag:"🇮🇷",conf:"AFC"},
+  {name:"Coreia do Sul",flag:"🇰🇷",conf:"AFC"},
+  {name:"Austrália",flag:"🇦🇺",conf:"AFC"},
+  {name:"Catar",flag:"🇶🇦",conf:"AFC"},
+  {name:"Arábia Saudita",flag:"🇸🇦",conf:"AFC"},
+  {name:"Uzbequistão",flag:"🇺🇿",conf:"AFC"},
+  {name:"Jordânia",flag:"🇯🇴",conf:"AFC"},
+  {name:"Nova Zelândia",flag:"🇳🇿",conf:"OFC"},
+];
+
+const CONF_COLORS = {
+  CONMEBOL:"#009C3B",UEFA:"#003DA5",CONCACAF:"#C8102E",CAF:"#FF6B00",AFC:"#E30613",OFC:"#00A8E0"
+};
+const VERDICT_COLOR = {
+  "FAVORITO":"#FFD700","DARK HORSE":"#00E676","ELIMINA CEDO":"#FF1744","SURPRESA":"#FF9100","CONSISTENTE":"#40C4FF"
+};
+const CONF_CLR = {ALTA:"#00E676",MEDIA:"#FFD700",BAIXA:"#FF1744"};
+
+const SYSTEM_PROMPT = `Você é o GOLEADOR, analista esportivo especialista em Copa do Mundo para apostadores brasileiros.
+Responda APENAS em JSON puro, sem markdown, sem backticks.
+{
+  "resumo": "2-3 frases empolgantes",
+  "forca_ataque": número 1-10,
+  "forca_defesa": número 1-10,
+  "meio_campo": número 1-10,
+  "forma_recente": número 1-10,
+  "estrelas": ["jogador1","jogador2","jogador3"],
+  "pontos_fortes": ["ponto1","ponto2","ponto3"],
+  "pontos_fracos": ["fraqueza1","fraqueza2"],
+  "probabilidade_titulo": número 0-100,
+  "dica_aposta": "dica direta",
+  "veredicto": "FAVORITO" ou "DARK HORSE" ou "ELIMINA CEDO" ou "SURPRESA" ou "CONSISTENTE"
+}`;
+
+const COMPARE_PROMPT = `Você é o GOLEADOR, analista de Copa para apostadores brasileiros.
+Responda APENAS em JSON puro, sem markdown.
+{
+  "favorito": "nome",
+  "pct_time1": número 0-100,
+  "pct_time2": número 0-100,
+  "empate": número 0-100,
+  "analise": "3-4 frases",
+  "fator_decisivo": "texto",
+  "dica_aposta": "dica direta",
+  "placar": "ex: 2-1",
+  "confianca": "ALTA" ou "MEDIA" ou "BAIXA"
+}`;
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let state = {
+  mode: "analyze",
+  search: "",
+  confFilter: "ALL",
+  selectedTeam: null,
+  cmp1: null, cmp2: null,
+  analysis: null,
+  comparison: null,
+  loading: false,
+  error: null,
+  uses: parseInt(localStorage.getItem("g_uses")||"0"),
+  plan: localStorage.getItem("g_plan")||null,
+  showPaywall: false,
+};
+
+function isPaid(){ return state.plan==="copa"; }
+function canUse(){ return isPaid() || state.uses < 1; }
+
+function setState(patch){
+  Object.assign(state, patch);
+  render();
+}
+
+// ── PDF ───────────────────────────────────────────────────────────────────────
+function hexToRgb(hex){
+  const r=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return r?[parseInt(r[1],16),parseInt(r[2],16),parseInt(r[3],16)]:[255,215,0];
+}
+
+function exportPDF(team, analysis){
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const W=210;
+  doc.setFillColor(8,8,26); doc.rect(0,0,W,297,"F");
+  doc.setFillColor(255,215,0); doc.rect(0,0,W,2,"F");
+  doc.setFillColor(13,13,30); doc.rect(0,2,W,42,"F");
+  doc.setFont("helvetica","bold"); doc.setFontSize(20); doc.setTextColor(255,215,0);
+  doc.text("GOLEADOR IA — ANALISACOPA.COM.BR", W/2,14,{align:"center"});
+  doc.setFontSize(8); doc.setTextColor(100,100,120);
+  doc.text("ANÁLISE DE SELEÇÃO · COPA DO MUNDO 2026", W/2,19,{align:"center"});
+  doc.setFontSize(26); doc.setTextColor(255,255,255);
+  doc.text(team.name.toUpperCase(), W/2,30,{align:"center"});
+  const vc=VERDICT_COLOR[analysis.veredicto]||"#FFD700";
+  doc.setFontSize(8); doc.setTextColor(...hexToRgb(vc));
+  doc.text(analysis.veredicto, W/2,39,{align:"center"});
+  doc.setDrawColor(255,215,0); doc.setLineWidth(0.4); doc.line(15,44,W-15,44);
+  doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(190,190,210);
+  const rLines=doc.splitTextToSize(analysis.resumo,W-30);
+  doc.text(rLines,15,52);
+  let y=52+rLines.length*5+4;
+  doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(255,215,0);
+  doc.text("ATRIBUTOS",15,y); y+=4;
+  [["Ataque",analysis.forca_ataque,"#FF6B35"],["Defesa",analysis.forca_defesa,"#40C4FF"],["Meio-Campo",analysis.meio_campo,"#00E676"],["Forma Recente",analysis.forma_recente,"#FF69B4"]].forEach(([lbl,val,color])=>{
+    doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(130,130,150);
+    doc.text(lbl.toUpperCase(),15,y);
+    doc.setTextColor(...hexToRgb(color)); doc.text(`${val}/10`,W-15,y,{align:"right"});
+    doc.setFillColor(25,25,45); doc.roundedRect(15,y+1,W-30,2.5,0.5,0.5,"F");
+    doc.setFillColor(...hexToRgb(color)); doc.roundedRect(15,y+1,(W-30)*(val/10),2.5,0.5,0.5,"F");
+    y+=9;
+  });
+  y+=2;
+  doc.setDrawColor(255,215,0); doc.setLineWidth(0.3); doc.roundedRect(15,y,W-30,14,2,2,"D");
+  doc.setFont("helvetica","bold"); doc.setFontSize(18); doc.setTextColor(255,215,0);
+  doc.text(`${analysis.probabilidade_titulo}%`,W/2,y+8.5,{align:"center"});
+  doc.setFontSize(6); doc.setTextColor(120,120,140);
+  doc.text("PROBABILIDADE DE TÍTULO",W/2,y+13,{align:"center"});
+  y+=20;
+  doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(255,215,0);
+  doc.text("ESTRELAS",15,y); y+=5;
+  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(220,220,230);
+  doc.text(analysis.estrelas.join("   ·   "),15,y); y+=8;
+  const cW=(W-35)/2;
+  doc.setFont("helvetica","bold"); doc.setFontSize(8);
+  doc.setTextColor(0,230,118); doc.text("FORCAS",15,y);
+  doc.setTextColor(255,23,68); doc.text("FRAQUEZAS",15+cW+5,y); y+=5;
+  const maxR=Math.max(analysis.pontos_fortes.length,analysis.pontos_fracos.length);
+  for(let i=0;i<maxR;i++){
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(170,170,190);
+    if(analysis.pontos_fortes[i]){const w=doc.splitTextToSize(`- ${analysis.pontos_fortes[i]}`,cW);doc.text(w,15,y);}
+    if(analysis.pontos_fracos[i]){const w=doc.splitTextToSize(`- ${analysis.pontos_fracos[i]}`,cW);doc.text(w,15+cW+5,y);}
+    y+=7;
+  }
+  y+=3;
+  doc.setFillColor(18,12,2); doc.setDrawColor(255,215,0); doc.setLineWidth(0.4);
+  doc.roundedRect(15,y,W-30,26,2,2,"FD");
+  doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(255,215,0);
+  doc.text("DICA DE APOSTA",20,y+7);
+  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(240,240,240);
+  const tipL=doc.splitTextToSize(analysis.dica_aposta,W-50);
+  doc.text(tipL,20,y+14);
+  doc.setDrawColor(50,50,70); doc.setLineWidth(0.3); doc.line(15,282,W-15,282);
+  doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(70,70,90);
+  doc.text("Apenas para entretenimento. Aposte com responsabilidade. | analisacopa.com.br",W/2,287,{align:"center"});
+  doc.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")}`,W/2,291,{align:"center"});
+  doc.save(`analisacopa-${team.name.toLowerCase().replace(/\s/g,"-")}.pdf`);
+}
+
+// ── API ───────────────────────────────────────────────────────────────────────
+async function analyzeTeam(team){
+  if(!canUse()){setState({showPaywall:true});return;}
+  setState({selectedTeam:team,analysis:null,error:null,loading:true,comparison:null,cmp1:null,cmp2:null});
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,system:SYSTEM_PROMPT,
+        messages:[{role:"user",content:`Analise ${team.name} para Copa 2026. APENAS JSON.`}]})
+    });
+    const data=await res.json();
+    const txt=data.content.map(i=>i.text||"").join("");
+    const analysis=JSON.parse(txt.replace(/```json|```/g,"").trim());
+    const newUses=state.uses+(isPaid()?0:1);
+    if(!isPaid()) localStorage.setItem("g_uses",newUses);
+    setState({analysis,loading:false,uses:newUses});
+  }catch(e){setState({error:"Erro ao analisar. Tente novamente.",loading:false});}
+}
+
+async function compareTeams(){
+  if(!state.cmp1||!state.cmp2)return;
+  if(!canUse()){setState({showPaywall:true});return;}
+  setState({comparison:null,error:null,loading:true});
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,system:COMPARE_PROMPT,
+        messages:[{role:"user",content:`Compare ${state.cmp1.name} vs ${state.cmp2.name} Copa 2026. APENAS JSON.`}]})
+    });
+    const data=await res.json();
+    const txt=data.content.map(i=>i.text||"").join("");
+    const comparison=JSON.parse(txt.replace(/```json|```/g,"").trim());
+    const newUses=state.uses+(isPaid()?0:1);
+    if(!isPaid()) localStorage.setItem("g_uses",newUses);
+    setState({comparison,loading:false,uses:newUses});
+  }catch(e){setState({error:"Erro ao comparar.",loading:false});}
+}
+
+function selectPlan(){
+  localStorage.setItem("g_plan","copa");
+  setState({plan:"copa",showPaywall:false});
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function tag(color,text){
+  return `<span style="display:inline-block;padding:2px 9px;border-radius:20px;background:${color}20;border:1px solid ${color}50;color:${color};font-size:10px;font-weight:700;letter-spacing:1px;margin:2px">${text}</span>`;
+}
+function statBar(label,value,color){
+  return `<div style="margin-bottom:8px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+      <span style="color:#666;font-size:10px;letter-spacing:1px;text-transform:uppercase">${label}</span>
+      <span style="color:${color};font-weight:700;font-size:11px">${value}/10</span>
+    </div>
+    <div style="background:#111;border-radius:2px;height:4px">
+      <div style="width:${value*10}%;height:100%;background:${color};border-radius:2px;transition:width .8s"></div>
+    </div>
+  </div>`;
+}
+
+function renderPaywall(){
+  return `<div style="min-height:100vh;background:#08081a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center">
+    <div style="max-width:400px;width:100%">
+      <div style="font-size:52px;margin-bottom:8px">🔒</div>
+      <h2 style="color:#FFD700;font-size:26px;font-weight:700;letter-spacing:2px;margin:0 0 8px">ANÁLISE GRATUITA USADA</h2>
+      <p style="color:#666;font-size:13px;margin-bottom:32px;font-family:'Source Serif 4',serif">Assine para análises ilimitadas de todas as 48 seleções + relatórios PDF.</p>
+      <div onclick="selectPlan()" style="cursor:pointer;background:linear-gradient(135deg,#FFD70018,#FF8C0010);border:2px solid #FFD700;border-radius:12px;padding:32px 24px;margin-bottom:20px">
+        <div style="color:#FFD700;font-size:11px;letter-spacing:2px;margin-bottom:8px">⚽ COPA DO MUNDO 2026</div>
+        <div style="color:#FFD700;font-size:52px;font-weight:700;line-height:1">R$47</div>
+        <div style="color:#888;font-size:13px;margin:6px 0 20px;font-family:'Source Serif 4',serif">pagamento único · acesso copa inteira</div>
+        <div style="background:linear-gradient(90deg,#FFD700,#FF8C00);border-radius:8px;padding:14px;color:#000;font-size:16px;font-weight:700;letter-spacing:2px">ASSINAR AGORA</div>
+      </div>
+      <div style="background:#0d0d1a;border-radius:10px;padding:14px;margin-bottom:16px;text-align:left">
+        ${["48 seleções analisadas","Comparação entre times","Relatório PDF exportável","Dicas de aposta por partida"].map(f=>`<div style="color:#888;font-size:12px;padding:6px 0;border-bottom:1px solid #111;font-family:'Source Serif 4',serif"><span style="color:#FFD700;margin-right:8px">✓</span>${f}</div>`).join("")}
+      </div>
+      <p style="color:#333;font-size:10px;letter-spacing:1px;margin-bottom:12px">* Demonstração — integre Pagar.me para cobrar de verdade</p>
+      <button onclick="setState({showPaywall:false})" style="background:none;border:none;color:#444;cursor:pointer;font-size:12px;letter-spacing:1px">← VOLTAR</button>
+    </div>
+  </div>`;
+}
+
+function renderApp(){
+  const filtered = ALL_TEAMS.filter(t=>
+    t.name.toLowerCase().includes(state.search.toLowerCase()) &&
+    (state.confFilter==="ALL"||t.conf===state.confFilter)
+  );
+
+  const header = `
+    <div style="background:linear-gradient(135deg,#0a0a1f,#0d0800);border-bottom:3px solid #FFD700;padding:16px 16px 12px;text-align:center;position:relative">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 70% 100% at 50% -20%,#FFD70014,transparent)"></div>
+      <div style="position:relative">
+        <div style="font-size:9px;color:#FFD700;letter-spacing:4px;margin-bottom:1px">⚽ COPA DO MUNDO 2026</div>
+        <h1 style="margin:0;font-size:32px;font-weight:700;letter-spacing:4px;background:linear-gradient(90deg,#FFD700,#fff,#FFD700);-webkit-background-clip:text;-webkit-text-fill-color:transparent">GOLEADOR IA</h1>
+        <p style="color:#444;font-size:9px;margin:3px 0 0;letter-spacing:3px">ANÁLISE INTELIGENTE PARA APOSTAS</p>
+      </div>
+      <div style="position:absolute;top:12px;right:12px">
+        ${isPaid()
+          ? `<span style="background:#FFD70020;border:1px solid #FFD700;padding:3px 10px;border-radius:20px;color:#FFD700;font-size:9px;letter-spacing:1px">✓ COPA</span>`
+          : `<span onclick="setState({showPaywall:true})" style="background:#1a1a2e;border:1px solid #222;padding:3px 10px;border-radius:20px;color:#666;font-size:9px;letter-spacing:1px;cursor:pointer">${1-state.uses} grátis</span>`
+        }
+      </div>
+    </div>`;
+
+  const tabs = `
+    <div style="display:flex;background:#0d0d1a;border-bottom:1px solid #111">
+      ${[["analyze","🔍 ANALISAR"],["compare","⚔️ COMPARAR"]].map(([m,l])=>`
+        <button onclick="setState({mode:'${m}',analysis:null,comparison:null,error:null})" style="flex:1;padding:12px 8px;background:none;border:none;border-bottom:${state.mode===m?"3px solid #FFD700":"3px solid transparent"};color:${state.mode===m?"#FFD700":"#333"};font-family:'Oswald',sans-serif;font-weight:600;font-size:13px;letter-spacing:2px;cursor:pointer">${l}</button>
+      `).join("")}
+    </div>`;
+
+  const searchBar = `
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <input oninput="setState({search:this.value})" value="${state.search}" placeholder="🔍  Buscar seleção..." style="flex:1;background:#0d0d1a;border:1px solid #1a1a2e;border-radius:8px;padding:8px 12px;color:#fff;font-family:'Oswald',sans-serif;font-size:13px;outline:none"/>
+      <select onchange="setState({confFilter:this.value})" style="background:#0d0d1a;border:1px solid #1a1a2e;border-radius:8px;padding:8px;color:#888;font-family:'Oswald',sans-serif;font-size:11px;outline:none">
+        <option value="ALL" ${state.confFilter==="ALL"?"selected":""}>TODAS</option>
+        ${Object.keys(CONF_COLORS).map(c=>`<option value="${c}" ${state.confFilter===c?"selected":""}>${c}</option>`).join("")}
+      </select>
+    </div>`;
+
+  const teamGrid = (selFn, isSel) => `
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px">
+      ${filtered.map(t=>{
+        const sel=isSel(t);
+        const border=sel?`2px solid ${CONF_COLORS[t.conf]}`:"2px solid #111";
+        const bg=sel?`${CONF_COLORS[t.conf]}20`:"#0d0d1a";
+        const extra=selFn===undefined?"":selFn(t);
+        return `<div onclick="${extra}" style="cursor:pointer;background:${bg};border:${border};border-radius:10px;padding:9px 5px;text-align:center;transition:all .15s;transform:${sel?"scale(1.05)":"scale(1)"}">
+          <div style="font-size:22px">${t.flag}</div>
+          <div style="color:#bbb;font-size:9px;margin-top:2px;font-weight:600;line-height:1.2">${t.name}</div>
+          <div style="color:${CONF_COLORS[t.conf]};font-size:7px;margin-top:1px">${t.conf}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+
+  const loading = `<div style="text-align:center;padding:40px">
+    <div style="font-size:38px;display:inline-block;animation:spin 0.7s linear infinite">⚽</div>
+    <p style="color:#FFD700;letter-spacing:2px;margin-top:10px;font-size:12px">ANALISANDO...</p>
+  </div>`;
+
+  const errorEl = state.error?`<div style="color:#FF1744;text-align:center;padding:16px;font-size:13px">${state.error}</div>`:"";
+
+  let analysisEl = "";
+  if(state.analysis && state.selectedTeam){
+    const a=state.analysis, t=state.selectedTeam;
+    analysisEl = `<div style="animation:fadeUp .3s ease;background:#0d0d1a;border-radius:16px;border:1px solid #1a1a2e;overflow:hidden">
+      <div style="background:linear-gradient(135deg,${CONF_COLORS[t.conf]}20,#0d0d1a);border-bottom:2px solid ${CONF_COLORS[t.conf]};padding:16px 18px;display:flex;align-items:center;gap:12px">
+        <span style="font-size:44px">${t.flag}</span>
+        <div style="flex:1">
+          <h2 style="margin:0;font-size:24px;font-weight:700;letter-spacing:2px">${t.name.toUpperCase()}</h2>
+          <div style="margin-top:5px">${tag(VERDICT_COLOR[a.veredicto]||"#FFD700",a.veredicto)}${tag(CONF_COLORS[t.conf],t.conf)}</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:30px;font-weight:700;color:#FFD700">${a.probabilidade_titulo}%</div>
+          <div style="color:#444;font-size:8px;letter-spacing:1px">TÍTULO</div>
+        </div>
+      </div>
+      <div style="padding:18px">
+        <p style="font-family:'Source Serif 4',serif;color:#aaa;line-height:1.7;margin-bottom:16px;border-left:3px solid #FFD700;padding-left:12px;font-size:13px">${a.resumo}</p>
+        <div style="margin-bottom:16px">
+          <div style="color:#FFD700;font-size:10px;letter-spacing:2px;margin-bottom:10px">📊 ATRIBUTOS</div>
+          ${statBar("Ataque",a.forca_ataque,"#FF6B35")}
+          ${statBar("Defesa",a.forca_defesa,"#40C4FF")}
+          ${statBar("Meio-Campo",a.meio_campo,"#00E676")}
+          ${statBar("Forma Recente",a.forma_recente,"#FF69B4")}
+        </div>
+        <div style="margin-bottom:16px">
+          <div style="color:#FFD700;font-size:10px;letter-spacing:2px;margin-bottom:8px">⭐ ESTRELAS</div>
+          <div>${a.estrelas.map(s=>tag("#FFD700",s)).join("")}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+          <div>
+            <div style="color:#00E676;font-size:9px;letter-spacing:1px;margin-bottom:7px">✅ FORÇAS</div>
+            ${a.pontos_fortes.map(p=>`<div style="color:#777;font-size:11px;margin-bottom:4px;font-family:'Source Serif 4',serif">· ${p}</div>`).join("")}
+          </div>
+          <div>
+            <div style="color:#FF1744;font-size:9px;letter-spacing:1px;margin-bottom:7px">⚠️ FRAQUEZAS</div>
+            ${a.pontos_fracos.map(p=>`<div style="color:#777;font-size:11px;margin-bottom:4px;font-family:'Source Serif 4',serif">· ${p}</div>`).join("")}
+          </div>
+        </div>
+        <div style="background:linear-gradient(135deg,#1a1200,#110a00);border:1px solid #FFD70040;border-radius:10px;padding:14px;margin-bottom:14px">
+          <div style="color:#FFD700;font-size:9px;letter-spacing:2px;margin-bottom:5px">💰 DICA DE APOSTA</div>
+          <p style="margin:0;color:#fff;font-family:'Source Serif 4',serif;line-height:1.6;font-size:13px">${a.dica_aposta}</p>
+        </div>
+        <button onclick="exportPDF(state.selectedTeam,state.analysis)" style="width:100%;padding:12px 0;background:linear-gradient(90deg,#FFD700,#FF8C00);border:none;border-radius:8px;color:#000;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;letter-spacing:2px;cursor:pointer">
+          📄 BAIXAR RELATÓRIO PDF
+        </button>
+      </div>
+    </div>`;
+  }
+
+  let compareEl = "";
+  if(state.comparison && state.cmp1 && state.cmp2){
+    const c=state.comparison, t1=state.cmp1, t2=state.cmp2;
+    compareEl = `<div style="animation:fadeUp .3s ease;background:#0d0d1a;border-radius:16px;border:1px solid #1a1a2e;overflow:hidden">
+      <div style="background:#070714;border-bottom:1px solid #111;padding:16px 12px;display:grid;grid-template-columns:1fr 50px 1fr;align-items:center;gap:6px">
+        <div style="text-align:center">
+          <div style="font-size:36px">${t1.flag}</div>
+          <div style="font-weight:700;font-size:13px;letter-spacing:1px">${t1.name.toUpperCase()}</div>
+          <div style="color:#FFD700;font-size:26px;font-weight:700">${c.pct_time1}%</div>
+          <div style="color:#444;font-size:8px">VITÓRIA</div>
+        </div>
+        <div style="text-align:center">
+          <div style="color:#222;font-size:14px;font-weight:700">VS</div>
+          <div style="color:#444;font-size:8px;margin-top:4px">EMP</div>
+          <div style="color:#555;font-weight:700;font-size:13px">${c.empate}%</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:36px">${t2.flag}</div>
+          <div style="font-weight:700;font-size:13px;letter-spacing:1px">${t2.name.toUpperCase()}</div>
+          <div style="color:#FFD700;font-size:26px;font-weight:700">${c.pct_time2}%</div>
+          <div style="color:#444;font-size:8px">VITÓRIA</div>
+        </div>
+      </div>
+      <div style="height:5px;display:flex">
+        <div style="width:${c.pct_time1}%;background:${CONF_COLORS[t1.conf]||"#40C4FF"};transition:width 1s"></div>
+        <div style="width:${c.empate}%;background:#1a1a2e"></div>
+        <div style="width:${c.pct_time2}%;background:${CONF_COLORS[t2.conf]||"#FF6B35"}"></div>
+      </div>
+      <div style="padding:18px">
+        <div style="text-align:center;margin-bottom:12px">${tag("#FFD700","🏆 FAVORITO: "+(c.favorito||"").toUpperCase())}</div>
+        <p style="font-family:'Source Serif 4',serif;color:#aaa;line-height:1.7;margin-bottom:14px;border-left:3px solid #FFD700;padding-left:12px;font-size:13px">${c.analise}</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+          <div style="background:#111;border-radius:8px;padding:11px">
+            <div style="color:#444;font-size:9px;letter-spacing:1px;margin-bottom:3px">⚡ FATOR DECISIVO</div>
+            <div style="color:#ccc;font-size:11px;font-family:'Source Serif 4',serif">${c.fator_decisivo}</div>
+          </div>
+          <div style="background:#111;border-radius:8px;padding:11px">
+            <div style="color:#444;font-size:9px;letter-spacing:1px;margin-bottom:3px">⚽ PLACAR ESPERADO</div>
+            <div style="color:#FFD700;font-size:22px;font-weight:700">${c.placar}</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-bottom:12px">
+          <span style="color:#444;font-size:10px;letter-spacing:1px">CONFIANÇA: </span>
+          <span style="color:${CONF_CLR[c.confianca]||"#FFD700"};font-weight:700">${c.confianca}</span>
+        </div>
+        <div style="background:linear-gradient(135deg,#1a1200,#110a00);border:1px solid #FFD70040;border-radius:10px;padding:14px;margin-bottom:12px">
+          <div style="color:#FFD700;font-size:9px;letter-spacing:2px;margin-bottom:5px">💰 DICA DE APOSTA</div>
+          <p style="margin:0;color:#fff;font-family:'Source Serif 4',serif;line-height:1.6;font-size:13px">${c.dica_aposta}</p>
+        </div>
+        <button onclick="setState({comparison:null,cmp1:null,cmp2:null})" style="width:100%;padding:10px;background:none;border:1px solid #1a1a2e;border-radius:8px;color:#444;cursor:pointer;font-family:'Oswald',sans-serif;letter-spacing:1px;font-size:12px">NOVA COMPARAÇÃO</button>
+      </div>
+    </div>`;
+  }
+
+  const analyzeMode = `
+    ${searchBar}
+    ${teamGrid(undefined, t=>state.selectedTeam?.name===t.name, `analyzeTeam(ALL_TEAMS.find(x=>x.name==='${name}'))`)}
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px">
+      ${filtered.map(t=>{
+        const sel=state.selectedTeam?.name===t.name;
+        return `<div onclick="analyzeTeam(ALL_TEAMS[${ALL_TEAMS.indexOf(t)}])" style="cursor:pointer;background:${sel?`${CONF_COLORS[t.conf]}20`:"#0d0d1a"};border:${sel?`2px solid ${CONF_COLORS[t.conf]}`:"2px solid #111"};border-radius:10px;padding:9px 5px;text-align:center;transition:all .15s;transform:${sel?"scale(1.05)":"scale(1)"}">
+          <div style="font-size:22px">${t.flag}</div>
+          <div style="color:#bbb;font-size:9px;margin-top:2px;font-weight:600;line-height:1.2">${t.name}</div>
+          <div style="color:${CONF_COLORS[t.conf]};font-size:7px;margin-top:1px">${t.conf}</div>
+        </div>`;
+      }).join("")}
+    </div>
+    ${state.loading?loading:""}
+    ${errorEl}
+    ${analysisEl}`;
+
+  const compareMode = `
+    ${searchBar}
+    <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:12px;background:#0d0d1a;border-radius:12px;padding:12px;border:1px solid #111">
+      <div style="text-align:center"><div style="font-size:28px">${state.cmp1?.flag||"❓"}</div><div style="color:#555;font-size:11px;margin-top:2px">${state.cmp1?.name||"Time 1"}</div></div>
+      <div style="color:#FFD700;font-weight:700;font-size:18px">VS</div>
+      <div style="text-align:center"><div style="font-size:28px">${state.cmp2?.flag||"❓"}</div><div style="color:#555;font-size:11px;margin-top:2px">${state.cmp2?.name||"Time 2"}</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px">
+      ${filtered.map((t,idx)=>{
+        const is1=state.cmp1?.name===t.name, is2=state.cmp2?.name===t.name;
+        const sel=is1||is2;
+        return `<div onclick="handleCmpClick(${ALL_TEAMS.indexOf(t)})" style="cursor:pointer;background:${sel?`${CONF_COLORS[t.conf]}20`:"#0d0d1a"};border:${sel?`2px solid ${CONF_COLORS[t.conf]}`:"2px solid #111"};border-radius:10px;padding:9px 5px;text-align:center;transition:all .15s;position:relative">
+          ${sel?`<div style="position:absolute;top:-6px;right:-6px;background:${is1?"#40C4FF":"#FF6B35"};border-radius:50%;width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:8px;color:#000;font-weight:700">${is1?"1":"2"}</div>`:""}
+          <div style="font-size:22px">${t.flag}</div>
+          <div style="color:#bbb;font-size:9px;margin-top:2px;font-weight:600;line-height:1.2">${t.name}</div>
+          <div style="color:${CONF_COLORS[t.conf]};font-size:7px;margin-top:1px">${t.conf}</div>
+        </div>`;
+      }).join("")}
+    </div>
+    ${state.cmp1&&state.cmp2&&!state.comparison&&!state.loading?`<button onclick="compareTeams()" style="width:100%;padding:13px;background:linear-gradient(90deg,#FFD700,#FF8C00);border:none;border-radius:10px;color:#000;font-family:'Oswald',sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;cursor:pointer;margin-bottom:14px">⚽ ANALISAR CONFRONTO</button>`:""}
+    ${state.loading?loading:""}
+    ${errorEl}
+    ${compareEl}`;
+
+  return `
+    ${header}
+    ${tabs}
+    <div style="max-width:600px;margin:0 auto;padding:14px 12px">
+      ${state.mode==="analyze"?analyzeMode:compareMode}
+      <p style="text-align:center;color:#1a1a2e;font-size:9px;margin-top:24px;letter-spacing:1px">⚠️ APENAS PARA ENTRETENIMENTO · APOSTE COM RESPONSABILIDADE</p>
+    </div>`;
+}
+
+function handleCmpClick(idx){
+  const t=ALL_TEAMS[idx];
+  if(state.cmp1?.name===t.name){setState({cmp1:null,comparison:null});}
+  else if(state.cmp2?.name===t.name){setState({cmp2:null,comparison:null});}
+  else if(!state.cmp1){setState({cmp1:t});}
+  else if(!state.cmp2){setState({cmp2:t});}
+}
+
+function render(){
+  document.getElementById("root").innerHTML = state.showPaywall ? renderPaywall() : renderApp();
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AnalisaCopa — Análise de Seleções com IA para a Copa 2026</title>
+<meta name="description" content="Analise todas as 48 seleções da Copa do Mundo 2026 com inteligência artificial. Dicas de aposta, relatórios PDF, comparação de times. Por apenas R$47."/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,400;0,600;1,400&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --gold: #FFD700;
+    --gold2: #FF8C00;
+    --dark: #07070f;
+    --card: #0d0d1a;
+    --border: #1a1a2e;
+    --text: #c8c8d8;
+    --muted: #555570;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: .5;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px;
+    background: rgba(7,7,15,.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid #ffffff08;
+  }
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 3px;
+    color: var(--gold);
+  }
+  .logo span { color: #fff; }
+  .nav-cta {
+    background: var(--gold);
+    color: #000;
+    border: none;
+    padding: 9px 22px;
+    border-radius: 6px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity .2s;
+  }
+  .nav-cta:hover { opacity: .85; }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 120px 24px 80px;
+    overflow: hidden;
+  }
+  .hero-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,215,0,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,215,0,.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black, transparent);
+  }
+  .hero-glow {
+    position: absolute;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, #FFD70018 0%, transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    pointer-events: none;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #FFD70012;
+    border: 1px solid #FFD70040;
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    margin-bottom: 28px;
+    position: relative;
+  }
+  .badge-dot {
+    width: 6px; height: 6px;
+    background: var(--gold);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+
+  .hero h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(52px, 10vw, 100px);
+    line-height: .95;
+    letter-spacing: 4px;
+    color: #fff;
+    position: relative;
+    margin-bottom: 8px;
+  }
+  .hero h1 .gold { color: var(--gold); }
+  .hero-sub {
+    font-size: clamp(16px, 3vw, 22px);
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 36px;
+    position: relative;
+  }
+  .hero-sub strong { color: var(--text); font-style: normal; }
+
+  .hero-cta-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    position: relative;
+  }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: linear-gradient(90deg, var(--gold), var(--gold2));
+    color: #000;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 2px;
+    padding: 18px 44px;
+    border-radius: 8px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: transform .2s, box-shadow .2s;
+    box-shadow: 0 0 40px #FFD70030;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 50px #FFD70050; }
+  .hero-note { color: var(--muted); font-size: 12px; letter-spacing: 1px; }
+  .hero-note strong { color: var(--gold); }
+
+  .hero-preview {
+    position: relative;
+    margin-top: 60px;
+    width: 100%;
+    max-width: 480px;
+  }
+  .preview-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 40px 80px #000a;
+  }
+  .preview-top {
+    background: linear-gradient(135deg, #009C3B20, var(--card));
+    border-bottom: 2px solid #009C3B;
+    padding: 16px 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .preview-flag { font-size: 42px; }
+  .preview-info { flex: 1; }
+  .preview-name { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 2px; color: #fff; }
+  .preview-tags { margin-top: 4px; }
+  .preview-tag {
+    display: inline-block; padding: 2px 8px; border-radius: 12px;
+    font-family: 'Barlow Condensed', sans-serif; font-size: 10px; font-weight: 700;
+    letter-spacing: 1px; margin-right: 4px;
+  }
+  .preview-pct { text-align: right; }
+  .preview-pct-num { font-family: 'Bebas Neue', sans-serif; font-size: 30px; color: var(--gold); }
+  .preview-pct-lbl { color: var(--muted); font-size: 9px; letter-spacing: 1px; display: block; }
+  .preview-body { padding: 16px 20px; }
+  .preview-stat { margin-bottom: 8px; }
+  .preview-stat-row { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .preview-stat-lbl { color: var(--muted); font-size: 10px; font-family: 'Barlow Condensed', sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+  .preview-stat-val { font-size: 11px; font-weight: 700; }
+  .preview-bar-bg { background: #111; border-radius: 2px; height: 4px; }
+  .preview-bar-fill { height: 100%; border-radius: 2px; }
+  .preview-tip {
+    background: linear-gradient(135deg, #1a120080, #11080080);
+    border: 1px solid #FFD70030;
+    border-radius: 8px; padding: 12px; margin-top: 12px;
+  }
+  .preview-tip-lbl { color: var(--gold); font-size: 9px; letter-spacing: 2px; font-family: 'Barlow Condensed', sans-serif; margin-bottom: 4px; }
+  .preview-tip-txt { color: #fff; font-size: 12px; line-height: 1.5; }
+  .preview-shimmer { animation: shimmer 3s ease-in-out infinite; }
+  @keyframes shimmer { 0%,100%{opacity:1} 50%{opacity:.7} }
+
+  /* ── SECTION ── */
+  section { position: relative; z-index: 1; }
+  .section-inner { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  .section-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; letter-spacing: 3px; color: var(--gold);
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(36px, 6vw, 64px);
+    line-height: 1;
+    letter-spacing: 2px;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+  .section-desc { font-size: 16px; color: var(--muted); line-height: 1.7; max-width: 540px; }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    display: flex; justify-content: center; flex-wrap: wrap; gap: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    padding: 32px 0;
+    margin: 0;
+  }
+  .stat-item {
+    flex: 1; min-width: 140px;
+    text-align: center;
+    padding: 0 32px;
+    border-right: 1px solid var(--border);
+  }
+  .stat-item:last-child { border-right: none; }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px; color: var(--gold); line-height: 1;
+  }
+  .stat-lbl { color: var(--muted); font-size: 11px; letter-spacing: 2px; margin-top: 4px; font-family: 'Barlow Condensed', sans-serif; }
+
+  /* ── FEATURES ── */
+  .features { padding: 100px 0; }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-top: 60px;
+  }
+  .feature-card {
+    background: var(--card);
+    padding: 36px 28px;
+    transition: background .2s;
+  }
+  .feature-card:hover { background: #111120; }
+  .feature-icon { font-size: 32px; margin-bottom: 16px; }
+  .feature-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px; font-weight: 700; letter-spacing: 1px;
+    color: #fff; margin-bottom: 10px;
+  }
+  .feature-desc { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+  /* ── HOW IT WORKS ── */
+  .how { padding: 100px 0; background: linear-gradient(180deg, var(--dark) 0%, #0a0a18 100%); }
+  .steps { display: flex; flex-direction: column; gap: 0; margin-top: 60px; position: relative; }
+  .steps::before {
+    content: '';
+    position: absolute; left: 28px; top: 0; bottom: 0; width: 1px;
+    background: linear-gradient(180deg, var(--gold) 0%, transparent 100%);
+  }
+  .step { display: flex; gap: 28px; padding: 32px 0; position: relative; }
+  .step-num {
+    flex-shrink: 0;
+    width: 56px; height: 56px;
+    background: var(--dark);
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px; color: var(--gold);
+    position: relative; z-index: 1;
+  }
+  .step-content { padding-top: 8px; }
+  .step-title { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; color: #fff; letter-spacing: 1px; margin-bottom: 6px; }
+  .step-desc { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+  /* ── PRICE ── */
+  .pricing { padding: 100px 0; }
+  .price-card {
+    max-width: 440px; margin: 60px auto 0;
+    background: var(--card);
+    border: 2px solid var(--gold);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 0 80px #FFD70018;
+  }
+  .price-top {
+    background: linear-gradient(135deg, #FFD70015, #FF8C0008);
+    padding: 40px 40px 32px;
+    text-align: center;
+    border-bottom: 1px solid #FFD70030;
+  }
+  .price-badge-top {
+    display: inline-block;
+    background: var(--gold);
+    color: #000;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    padding: 4px 14px; border-radius: 20px; margin-bottom: 20px;
+  }
+  .price-name { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 3px; color: #fff; margin-bottom: 8px; }
+  .price-amount {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 80px; color: var(--gold); line-height: 1;
+  }
+  .price-currency { font-size: 32px; vertical-align: top; margin-top: 14px; display: inline-block; }
+  .price-note { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .price-body { padding: 32px 40px 40px; }
+  .price-feature {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px; color: var(--text);
+  }
+  .price-feature:last-of-type { border-bottom: none; }
+  .price-check { color: var(--gold); font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .btn-price {
+    display: block; width: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold2));
+    color: #000;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700; font-size: 18px; letter-spacing: 2px;
+    padding: 18px; border-radius: 10px;
+    text-align: center; text-decoration: none;
+    border: none; cursor: pointer;
+    margin-top: 28px;
+    transition: transform .2s, box-shadow .2s;
+    box-shadow: 0 4px 30px #FFD70030;
+  }
+  .btn-price:hover { transform: translateY(-2px); box-shadow: 0 8px 50px #FFD70050; }
+  .price-guarantee { text-align: center; margin-top: 16px; color: var(--muted); font-size: 12px; letter-spacing: 1px; }
+
+  /* ── TESTIMONIALS ── */
+  .testimonials { padding: 100px 0; background: var(--card); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .testi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 60px; }
+  .testi-card {
+    background: var(--dark);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 28px;
+  }
+  .testi-stars { color: var(--gold); font-size: 14px; margin-bottom: 14px; letter-spacing: 2px; }
+  .testi-text { font-size: 14px; color: var(--text); line-height: 1.7; margin-bottom: 20px; font-style: italic; }
+  .testi-author { display: flex; align-items: center; gap: 10px; }
+  .testi-avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bebas Neue', sans-serif; font-size: 16px; color: #000;
+  }
+  .testi-name { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; color: #fff; }
+  .testi-city { font-size: 12px; color: var(--muted); }
+
+  /* ── FAQ ── */
+  .faq { padding: 100px 0; }
+  .faq-list { margin-top: 60px; max-width: 680px; }
+  .faq-item { border-bottom: 1px solid var(--border); }
+  .faq-q {
+    width: 100%; text-align: left; background: none; border: none;
+    padding: 20px 0; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 17px; font-weight: 600; color: #fff; letter-spacing: .5px;
+  }
+  .faq-q:hover { color: var(--gold); }
+  .faq-icon { color: var(--gold); font-size: 20px; transition: transform .2s; flex-shrink: 0; }
+  .faq-icon.open { transform: rotate(45deg); }
+  .faq-a { color: var(--muted); font-size: 14px; line-height: 1.7; padding-bottom: 20px; display: none; }
+  .faq-a.open { display: block; }
+
+  /* ── FINAL CTA ── */
+  .final-cta {
+    padding: 120px 24px;
+    text-align: center;
+    background: linear-gradient(180deg, var(--dark) 0%, #0a0800 100%);
+    position: relative; overflow: hidden;
+  }
+  .final-cta::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 60% at 50% 50%, #FFD70012, transparent);
+  }
+  .final-cta h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(40px, 7vw, 80px);
+    letter-spacing: 3px; color: #fff; position: relative;
+    margin-bottom: 16px;
+  }
+  .final-cta h2 span { color: var(--gold); }
+  .final-cta p { color: var(--muted); font-size: 16px; margin-bottom: 40px; position: relative; }
+
+  /* ── FOOTER ── */
+  footer {
+    background: #000;
+    border-top: 1px solid var(--border);
+    padding: 32px 24px;
+    text-align: center;
+  }
+  .footer-logo { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 3px; color: var(--gold); margin-bottom: 8px; }
+  .footer-links { display: flex; justify-content: center; gap: 24px; margin-bottom: 16px; }
+  .footer-links a { color: var(--muted); font-size: 12px; text-decoration: none; letter-spacing: 1px; }
+  .footer-links a:hover { color: var(--gold); }
+  .footer-copy { color: #333; font-size: 11px; letter-spacing: 1px; }
+
+  @media(max-width:600px){
+    nav { padding: 14px 16px; }
+    .stat-item { min-width: 100px; padding: 0 16px; }
+    .stat-num { font-size: 36px; }
+    .price-top, .price-body { padding: 28px 24px; }
+    .price-amount { font-size: 60px; }
+    .steps::before { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">ANALISA<span>COPA</span></div>
+  <a href="#preco" class="nav-cta">ACESSAR POR R$47</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    COPA DO MUNDO 2026 · USA, CANADA &amp; MEXICO
+  </div>
+
+  <h1>ANALISE.<br/><span class="gold">APOSTE.</span><br/>GANHE.</h1>
+  <p class="hero-sub">
+    IA que analisa <strong>48 seleções</strong> e te dá a<br/>
+    <strong>dica certa antes de apostar</strong>
+  </p>
+
+  <div class="hero-cta-wrap">
+    <a href="#preco" class="btn-primary">
+      ⚽ &nbsp;QUERO ANALISAR AGORA
+    </a>
+    <p class="hero-note">Acesso completo por apenas <strong>R$ 47</strong> — Copa toda</p>
+  </div>
+
+  <!-- preview card -->
+  <div class="hero-preview preview-shimmer">
+    <div class="preview-card">
+      <div class="preview-top">
+        <div class="preview-flag">🇧🇷</div>
+        <div class="preview-info">
+          <div class="preview-name">BRASIL</div>
+          <div class="preview-tags">
+            <span class="preview-tag" style="background:#FFD70020;border:1px solid #FFD70050;color:#FFD700">FAVORITO</span>
+            <span class="preview-tag" style="background:#009C3B20;border:1px solid #009C3B50;color:#009C3B">CONMEBOL</span>
+          </div>
+        </div>
+        <div class="preview-pct">
+          <div class="preview-pct-num">18%</div>
+          <span class="preview-pct-lbl">TÍTULO</span>
+        </div>
+      </div>
+      <div class="preview-body">
+        <div class="preview-stat">
+          <div class="preview-stat-row">
+            <span class="preview-stat-lbl">Ataque</span>
+            <span class="preview-stat-val" style="color:#FF6B35">9/10</span>
+          </div>
+          <div class="preview-bar-bg"><div class="preview-bar-fill" style="width:90%;background:#FF6B35"></div></div>
+        </div>
+        <div class="preview-stat">
+          <div class="preview-stat-row">
+            <span class="preview-stat-lbl">Defesa</span>
+            <span class="preview-stat-val" style="color:#40C4FF">8/10</span>
+          </div>
+          <div class="preview-bar-bg"><div class="preview-bar-fill" style="width:80%;background:#40C4FF"></div></div>
+        </div>
+        <div class="preview-stat">
+          <div class="preview-stat-row">
+            <span class="preview-stat-lbl">Forma Recente</span>
+            <span class="preview-stat-val" style="color:#FF69B4">8/10</span>
+          </div>
+          <div class="preview-bar-bg"><div class="preview-bar-fill" style="width:80%;background:#FF69B4"></div></div>
+        </div>
+        <div class="preview-tip">
+          <div class="preview-tip-lbl">💰 DICA DE APOSTA</div>
+          <div class="preview-tip-txt">Brasil é sólido favorito no grupo. Aposte em vitória nas 3 primeiras rodadas com odd 1.4+</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <div class="stat-num">48</div>
+    <div class="stat-lbl">SELEÇÕES ANALISADAS</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">6</div>
+    <div class="stat-lbl">CONFEDERAÇÕES</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">PDF</div>
+    <div class="stat-lbl">RELATÓRIO EXPORTÁVEL</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">IA</div>
+    <div class="stat-lbl">ANÁLISE INTELIGENTE</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features">
+  <div class="section-inner">
+    <div class="section-label">O QUE VOCÊ TEM ACESSO</div>
+    <h2 class="section-title">TUDO QUE VOCÊ PRECISA<br/>PARA APOSTAR BEM</h2>
+    <p class="section-desc">Chega de chutar no escuro. Nossa IA analisa histórico, momento atual e confrontos para te dar uma vantagem real.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <div class="feature-title">ANÁLISE COMPLETA DE SELEÇÃO</div>
+        <div class="feature-desc">Ataque, defesa, meio-campo, forma recente, estrelas do time e veredicto final. Tudo em segundos.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚔️</div>
+        <div class="feature-title">COMPARAÇÃO DIRETA</div>
+        <div class="feature-desc">Coloca dois times frente a frente e recebe a probabilidade de vitória, placar esperado e fator decisivo do jogo.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📄</div>
+        <div class="feature-title">RELATÓRIO PDF</div>
+        <div class="feature-desc">Baixa o relatório completo em PDF. Compartilha no grupo do WhatsApp, imprime, usa como quiser.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💰</div>
+        <div class="feature-title">DICA DE APOSTA DIRETA</div>
+        <div class="feature-desc">Sem enrolação. A IA te diz exatamente onde vale colocar a ficha e com qual nível de confiança.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🌍</div>
+        <div class="feature-title">48 SELEÇÕES</div>
+        <div class="feature-desc">Todas as seleções classificadas para a Copa 2026, de Brasil e Argentina até Jordânia e Nova Zelândia.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <div class="feature-title">RESPOSTA INSTANTÂNEA</div>
+        <div class="feature-desc">A análise aparece em segundos. Sem espera, sem formulário, sem burocracia.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how">
+  <div class="section-inner">
+    <div class="section-label">COMO FUNCIONA</div>
+    <h2 class="section-title">SIMPLES ASSIM</h2>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">ACESSE O ANALISACOPA</div>
+          <div class="step-desc">Pague R$47 uma única vez e ganhe acesso completo durante toda a Copa do Mundo 2026.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">ESCOLHA A SELEÇÃO</div>
+          <div class="step-desc">Clique em qualquer uma das 48 seleções. Filtre por confederação ou busque pelo nome.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <div class="step-title">A IA ANALISA</div>
+          <div class="step-desc">Em segundos você recebe atributos, estrelas, forças, fraquezas e a dica de aposta.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <div class="step-title">BAIXE O PDF E APOSTE</div>
+          <div class="step-desc">Exporte o relatório, compartilhe com os amigos e faça suas apostas com muito mais embasamento.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="preco">
+  <div class="section-inner" style="text-align:center">
+    <div class="section-label">PREÇO</div>
+    <h2 class="section-title">UM PREÇO.<br/>COPA INTEIRA.</h2>
+    <p class="section-desc" style="margin:0 auto">Sem assinatura, sem renovação automática. Paga uma vez e usa durante todo o Mundial.</p>
+
+    <div class="price-card">
+      <div class="price-top">
+        <div class="price-badge-top">⚽ ACESSO COPA 2026</div>
+        <div class="price-name">PASSE COMPLETO</div>
+        <div>
+          <span class="price-amount"><span class="price-currency">R$</span>47</span>
+        </div>
+        <div class="price-note">pagamento único · acesso vitalício à Copa</div>
+      </div>
+      <div class="price-body">
+        <div class="price-feature"><span class="price-check">✦</span> Análise das 48 seleções da Copa 2026</div>
+        <div class="price-feature"><span class="price-check">✦</span> Comparação direta entre qualquer dois times</div>
+        <div class="price-feature"><span class="price-check">✦</span> Relatório em PDF exportável e compartilhável</div>
+        <div class="price-feature"><span class="price-check">✦</span> Dicas de aposta diretas por partida</div>
+        <div class="price-feature"><span class="price-check">✦</span> Análise de probabilidade de título</div>
+        <div class="price-feature"><span class="price-check">✦</span> Acesso ilimitado durante toda a competição</div>
+
+        <a href="app.html" class="btn-price">QUERO MINHA ANÁLISE AGORA →</a>
+        <div class="price-guarantee">🔒 Pagamento seguro via PIX ou cartão</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials">
+  <div class="section-inner">
+    <div class="section-label">O QUE ESTÃO DIZENDO</div>
+    <h2 class="section-title">QUEM JÁ USA</h2>
+
+    <div class="testi-grid">
+      <div class="testi-card">
+        <div class="testi-stars">★★★★★</div>
+        <div class="testi-text">"Analisei o confronto Marrocos x Portugal antes de apostar e o placar que a IA previu foi exato. Valeu muito os R$47."</div>
+        <div class="testi-author">
+          <div class="testi-avatar">R</div>
+          <div>
+            <div class="testi-name">Rodrigo M.</div>
+            <div class="testi-city">São Paulo, SP</div>
+          </div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <div class="testi-stars">★★★★★</div>
+        <div class="testi-text">"Sempre apostei no feeling. Agora uso o AnalisaCopa antes de qualquer aposta. As dicas são bem fundamentadas."</div>
+        <div class="testi-author">
+          <div class="testi-avatar">F</div>
+          <div>
+            <div class="testi-name">Felipe S.</div>
+            <div class="testi-city">Belo Horizonte, MG</div>
+          </div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <div class="testi-stars">★★★★★</div>
+        <div class="testi-text">"Mandei o PDF da análise do Brasil no grupo e todo mundo queria saber de onde eu tirei aquilo. Produto incrível."</div>
+        <div class="testi-author">
+          <div class="testi-avatar">T</div>
+          <div>
+            <div class="testi-name">Thais B.</div>
+            <div class="testi-city">Curitiba, PR</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq">
+  <div class="section-inner">
+    <div class="section-label">DÚVIDAS</div>
+    <h2 class="section-title">PERGUNTAS FREQUENTES</h2>
+
+    <div class="faq-list">
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          Quanto tempo dura o acesso?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">O acesso dura durante toda a Copa do Mundo 2026. Você paga uma vez e usa a vontade até o apito final da grande final.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          Como funciona o pagamento?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">Aceitamos PIX, cartão de crédito e débito. O acesso é liberado imediatamente após a confirmação do pagamento.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          A análise é confiável para apostar?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">A IA analisa dados históricos e contexto atual de cada seleção para gerar a análise. É uma ferramenta de suporte à decisão — como qualquer análise esportiva, não garante resultado, mas aumenta muito o seu embasamento.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          Posso usar em mais de um dispositivo?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">Sim. Após o pagamento você recebe um link de acesso que funciona em celular, tablet e computador.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          O que é o relatório PDF?
+          <span class="faq-icon">+</span>
+        </button>
+        <div class="faq-a">Após analisar qualquer seleção, você pode baixar um PDF completo com todos os dados — atributos, estrelas, forças, fraquezas, probabilidade de título e dica de aposta. Dá pra compartilhar no WhatsApp ou guardar para consultar depois.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="final-cta">
+  <h2>COPA 2026<br/><span>COMECE A ANALISAR</span></h2>
+  <p>48 seleções. Análise com IA. Dicas de aposta. PDF exportável.<br/>Tudo por R$47 uma única vez.</p>
+  <a href="#preco" class="btn-primary" style="font-size:20px;padding:20px 52px">
+    ⚽ &nbsp;QUERO ACESSAR AGORA
+  </a>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">ANALISACOPA</div>
+  <div class="footer-links">
+    <a href="#">Termos de Uso</a>
+    <a href="#">Privacidade</a>
+    <a href="#">Contato</a>
+  </div>
+  <div class="footer-copy">⚠️ Apenas para entretenimento. Aposte com responsabilidade. | © 2026 AnalisaCopa</div>
+</footer>
+
+<script>
+function toggleFaq(btn){
+  const icon = btn.querySelector('.faq-icon');
+  const answer = btn.nextElementSibling;
+  const isOpen = answer.classList.contains('open');
+  document.querySelectorAll('.faq-a.open').forEach(a=>a.classList.remove('open'));
+  document.querySelectorAll('.faq-icon.open').forEach(i=>i.classList.remove('open'));
+  if(!isOpen){ answer.classList.add('open'); icon.classList.add('open'); }
+}
+
+// Staggered reveal on scroll
+const observer = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.style.opacity='1';
+      e.target.style.transform='translateY(0)';
+    }
+  });
+},{threshold:0.1});
+
+document.querySelectorAll('.feature-card,.step,.testi-card,.price-card').forEach(el=>{
+  el.style.opacity='0';
+  el.style.transform='translateY(24px)';
+  el.style.transition='opacity 0.5s ease, transform 0.5s ease';
+  observer.observe(el);
+});
+</script>
+</body>
+</html>
